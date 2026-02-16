@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<title>Haastava Endless Ralli</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #87ceeb; touch-action: none; }
+  #gameCanvas { display: block; margin: 0 auto; background: #444; }
+  /* Kosketusalueet puhelimelle */
+  .touch-left, .touch-right {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 50%;
+  }
+  .touch-left { left: 0; }
+  .touch-right { right: 0; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+<div class="touch-left"></div>
+<div class="touch-right"></div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const road = {x:50, y:0, width:300, height:600};
+let car = {x:180, y:500, w:40, h:70, speed:5};
+let keys = {};
+let obstacles = [];
+let baseObstacleSpeed = 4;
+let obstacleSpeed = baseObstacleSpeed;
+let spawnRate = 60; // frameissa
+let score = 0;
+
+// Luo esteitä satunnaisesti
+function spawnObstacle(){
+    const width = Math.floor(Math.random()*60)+30;
+    const x = road.x + Math.floor(Math.random()*(road.width-width));
+    obstacles.push({x:x, y:-80, w:width, h:30});
+}
+
+// Reset
+function resetGame(){
+    car.x = 180;
+    car.y = 500;
+    obstacles = [];
+    obstacleSpeed = baseObstacleSpeed;
+    spawnRate = 60;
+    score = 0;
+    frameCount = 0;
+}
+
+// Kosketusohjaus
+document.querySelector('.touch-left').addEventListener('touchstart', e => keys['ArrowLeft'] = true);
+document.querySelector('.touch-left').addEventListener('touchend', e => keys['ArrowLeft'] = false);
+document.querySelector('.touch-right').addEventListener('touchstart', e => keys['ArrowRight'] = true);
+document.querySelector('.touch-right').addEventListener('touchend', e => keys['ArrowRight'] = false);
+
+// Näppäimistö
+document.addEventListener('keydown', e => keys[e.code] = true);
+document.addEventListener('keyup', e => keys[e.code] = false);
+
+let frameCount = 0;
+function gameLoop(){
+    frameCount++;
+    // Liike
+    if(keys['ArrowLeft'] && car.x > road.x) car.x -= car.speed;
+    if(keys['ArrowRight'] && car.x + car.w < road.x + road.width) car.x += car.speed;
+
+    // Luo esteitä
+    if(frameCount % spawnRate === 0){
+        spawnObstacle();
+    }
+
+    // Päivitä esteet
+    for(let i=0;i<obstacles.length;i++){
+        obstacles[i].y += obstacleSpeed;
+    }
+    obstacles = obstacles.filter(o => o.y < canvas.height);
+
+    // Tarkista törmäys
+    for(let o of obstacles){
+        if(car.x < o.x + o.w && car.x + car.w > o.x &&
+           car.y < o.y + o.h && car.y + car.h > o.y){
+            resetGame();
+            break;
+        }
+    }
+
+    // Haastavuuden kasvu ajan myötä
+    if(frameCount % 300 === 0){ // joka 5 sekuntia n. 60fps
+        obstacleSpeed += 0.5; // nopeus kasvaa
+        if(spawnRate > 20) spawnRate -= 5; // esteitä tiheämmin
+    }
+
+    // Piirto
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Tie
+    ctx.fillStyle = '#555';
+    ctx.fillRect(road.x, road.y, road.width, road.height);
+
+    // Reunat
+    ctx.fillStyle = '#222';
+    ctx.fillRect(0,0,road.x,canvas.height);
+    ctx.fillRect(road.x+road.width,0,canvas.width-(road.x+road.width),canvas.height);
+
+    // Auto
+    ctx.fillStyle = 'red';
+    ctx.fillRect(car.x, car.y, car.w, car.h);
+
+    // Esteet
+    ctx.fillStyle = 'yellow';
+    for(let o of obstacles){
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+    }
+
+    // Score
+    score += 0.1;
+    ctx.fillStyle = 'white';
+    ctx.font = '20px Arial';
+    ctx.fillText('Score: ' + Math.floor(score), 10, 30);
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
+
